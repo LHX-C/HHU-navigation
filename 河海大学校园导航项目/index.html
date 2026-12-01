@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>河海大学校园步行导航</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header><h1>河海大学校园步行导航</h1><p>选择地点，查看步行路线、预计用时和道路状况。</p></header>
+  <main><div class="layout">
+    <div class="left">
+      <section class="card">
+        <div class="map-title"><h2>校园地点与道路</h2><span class="tag">点击地图地点可选择起点或终点</span></div>
+        <svg id="map" viewBox="0 0 1000 710" role="img" aria-label="河海大学校园道路示意图"></svg>
+        <div class="status" id="mapStatus">当前选择起点；点击地图可设置起点，切换按钮可改选终点。</div>
+      </section>
+      <section class="card"><h2>地点目录</h2><div class="directory" id="directory"></div></section>
+    </div>
+    <div class="right">
+      <section class="card">
+        <h2>路线规划</h2>
+        <div class="route-grid">
+          <div class="field"><label for="start">起点</label><select id="start"></select></div>
+          <div class="field"><label for="end">终点</label><select id="end"></select></div>
+          <div class="field wide"><label>路线偏好</label><div class="mode-row" id="modes">
+            <button class="mode-option active" data-mode="distance">少走路</button>
+            <button class="mode-option" data-mode="time">更省时间</button>
+            <button class="mode-option" data-mode="accessible">平缓好走</button>
+          </div></div>
+          <div class="field"><label for="via">添加途经地点</label><select id="via"></select></div>
+          <div class="field"><label for="order">途经顺序</label><select id="order"><option value="fixed">按添加顺序</option><option value="auto">自动安排顺序</option></select></div>
+        </div>
+        <div class="controls"><button id="addVia">添加途经点</button><button id="plan" class="primary">查询路线</button><button id="pickStart">在图上选起点</button><button id="pickEnd">在图上选终点</button></div>
+        <div id="viaChips" class="chips"></div><div id="routeStatus" class="status">请选择起点和终点。</div>
+        <div class="stats"><div class="stat"><strong id="totalDistance">—</strong><span>路线距离</span></div><div class="stat"><strong id="walkingTime">—</strong><span>步行时间</span></div><div class="stat"><strong id="stopTime">—</strong><span>途经点停留</span></div><div class="stat"><strong id="totalTime">—</strong><span>预计总耗时</span></div></div>
+        <ol id="directions" class="route-list"></ol>
+      </section>
+      <section class="card">
+        <h2>查找地点</h2><div class="controls"><input id="search" placeholder="输入地点名称或编号" aria-label="搜索地点"></div>
+        <div id="searchCount" class="search-count"></div><div id="searchResults" class="search-results"></div>
+      </section>
+      <section class="card">
+        <h2>临时道路管制</h2><div class="controls"><select id="roadSelect" style="flex:1;min-width:240px"></select><button id="closeRoad">设置封闭</button><button id="restoreRoad">恢复通行</button><button id="restoreAll">全部恢复</button></div>
+        <div class="hint">道路状态变化后，请重新查询路线。</div><div id="closedList" class="closed-list">当前没有封闭道路。</div>
+      </section>
+    </div>
+  </div></main>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/routing.js"></script>
+  <script defer src="js/map.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
