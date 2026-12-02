@@ -41,9 +41,9 @@
     [3, 22, 210], [3, 23, 420], [5, 4, 120], [5, 11, 150], [5, 24, 190],
     [5, 8, 260], [4, 6, 110], [4, 7, 155], [4, 24, 200], [6, 7, 145],
     [6, 16, 220], [6, 17, 190], [6, 24, 130], [7, 9, 290], [7, 18, 320],
-    [7, 22, 210], [7, 24, 130], [8, 9, 150], [8, 12, 210], [8, 15, 190],
+    [7, 22, 210], [7, 24, 130], [8, 9, 150], [8, 12, 200], [8, 15, 190],
     [9, 10, 150], [9, 14, 210], [10, 20, 160], [10, 22, 410], [12, 13, 150],
-    [12, 8, 200], [13, 14, 250], [13, 15, 180], [14, 20, 160], [16, 17, 170],
+    [13, 14, 250], [13, 15, 180], [14, 20, 160], [16, 17, 170],
     [17, 18, 220], [18, 19, 170], [18, 21, 130], [19, 23, 210], [20, 22, 520],
     [22, 23, 160], [22, 24, 190], [4, 8, 235], [6, 21, 300],
     [7, 3, 240], [12, 11, 225]
@@ -53,14 +53,34 @@
     return first < second ? `${first}-${second}` : `${second}-${first}`;
   }
 
+  // Based on the schematic map. Cycling is allowed only on these main roads.
+  const mainRoads = new Set([
+    '0-5', '0-11', '0-16', '1-14', '2-17', '2-18', '2-21', '3-7', '3-20', '3-22',
+    '4-5', '4-6', '4-7', '4-8', '5-8', '6-16', '6-17', '7-9', '7-18', '7-22', '7-24',
+    '8-9', '8-12', '8-15', '9-10', '9-14', '10-20', '11-12', '12-13', '13-14',
+    '16-17', '18-19', '19-23', '22-23'
+  ]);
+
+  // Signed grades are demonstration values in the listed from → to direction.
+  const defaultGrades = {
+    '0>16': 0.03,
+    '7>22': -0.035,
+    '8>12': 0.045,
+    '9>10': 0.055,
+    '16>17': -0.025
+  };
+  const maxGrade = 0.30;
+
   const roads = roadData.map(([from, to, distance, details = {}]) => ({
     from,
     to,
     distance,
-    time: Math.ceil(distance / 1.2) + (details.congestionDelaySeconds || 0),
     stairs: Boolean(details.stairs),
+    congestionDelaySeconds: details.congestionDelaySeconds || 0,
+    isMainRoad: mainRoads.has(roadKey(from, to)),
+    grade: defaultGrades[`${from}>${to}`] ?? 0,
     key: roadKey(from, to)
   }));
 
-  window.CampusNavData = { places, groups, roads, mapSize: { width: 1000, height: 710 } };
+  window.CampusNavData = { places, groups, roads, maxGrade, mapSize: { width: 1000, height: 710 } };
 })();

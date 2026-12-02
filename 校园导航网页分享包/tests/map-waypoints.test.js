@@ -36,8 +36,22 @@ class FakeElement {
     this.listeners.click?.({ target: this });
   }
 
-  querySelectorAll() {
-    return [];
+  change(value) {
+    this.value = String(value);
+    this.listeners.change?.({ target: this });
+  }
+
+  get innerHTML() {
+    return this.html;
+  }
+
+  set innerHTML(value) {
+    this.html = value;
+    this.children = [];
+  }
+
+  querySelectorAll(selector) {
+    return selector === '[data-mode]' ? this.children : [];
   }
 }
 
@@ -47,6 +61,7 @@ global.document = {
   getElementById(id) {
     if (!elements.has(id)) {
       const item = new FakeElement(id);
+      if (id === 'order') item.value = 'fixed';
       if (id === 'modes') {
         item.children = ['distance', 'time', 'accessible'].map((mode) => {
           const button = new FakeElement();
@@ -65,7 +80,13 @@ global.document = {
 require('../js/data.js');
 require('../js/routing.js');
 require('../js/map.js');
-require('../js/app.js');
+
+test.beforeEach(() => {
+  elements.clear();
+  const app = require.resolve('../js/app.js');
+  delete require.cache[app];
+  require(app);
+});
 
 function mapPlace(index) {
   return elements.get('map').children.find((child) => {
@@ -106,4 +127,65 @@ test('map selection rejects endpoints, duplicate waypoints, and more than five',
   mapPlace(10).click();
   assert.equal(elements.get('viaChips').innerHTML, before);
   assert.match(elements.get('routeStatus').textContent, /最多添加 5 个/);
+});
+
+test('road slope editor displays opposite directions and updates ride time', () => {
+  elements.get('start').change(1);
+  elements.get('end').change(14);
+  elements.get('travelMode').change('bike');
+  elements.get('plan').click();
+
+  const { places } = CampusNavData;
+  const road = elements.get('map').children.find(({ attributes }) => {
+    return attributes.class?.split(' ').includes('main-road')
+      && attributes.x1 === String(places[1].x) && attributes.x2 === String(places[14].x);
+  });
+  road.click();
+  assert.equal(elements.get('roadSelect').value, '1-14');
+  assert.match(elements.get('slopeDirection').textContent, /西门 → 学生宿舍一区/);
+  const flatTime = elements.get('walkingTime').textContent;
+
+  elements.get('roadSlope').value = '10';
+  elements.get('applySlope').click();
+  assert.match(elements.get('roadDetails').textContent, /正向上坡 10%，反向下坡 10%/);
+  assert.match(elements.get('directions').innerHTML, /大路 · 上坡 10%/);
+  assert.equal(elements.get('travelTimeLabel').textContent, '骑行时间');
+  assert.notEqual(elements.get('walkingTime').textContent, flatTime);
+
+  elements.get('roadSlope').value = '31';
+  elements.get('applySlope').click();
+  assert.match(elements.get('roadStatus').textContent, /30% 之间/);
+  assert.match(elements.get('roadDetails').textContent, /正向上坡 10%/);
+
+  elements.get('restoreSlope').click();
+  assert.equal(elements.get('walkingTime').textContent, flatTime);
+});
+
+test('a single-direction closure immediately reroutes and keeps the reverse direction available', () => {
+  elements.get('start').change(1);
+  elements.get('end').change(14);
+  elements.get('travelMode').change('bike');
+  elements.get('plan').click();
+
+  elements.get('roadSelect').change('1-14');
+  elements.get('roadDirection').change('forward');
+  elements.get('closeRoad').click();
+  assert.match(elements.get('closedList').textContent, /已封闭：西门 → 学生宿舍一区/);
+  assert.match(elements.get('routeStatus').textContent, /无法沿可通行的大路/);
+  assert.ok(elements.get('map').children.some(({ attributes }) => {
+    return attributes.class === 'closure-indicator' && attributes['marker-end'];
+  }));
+
+  elements.get('start').change(14);
+  elements.get('end').change(1);
+  assert.match(elements.get('routeStatus').textContent, /骑行路线已生成/);
+  assert.match(elements.get('directions').innerHTML, /学生宿舍一区 → 西门/);
+
+  elements.get('roadDirection').change('both');
+  elements.get('closeRoad').click();
+  assert.match(elements.get('closedList').textContent, /西门 ↔ 学生宿舍一区/);
+  assert.match(elements.get('routeStatus').textContent, /无法沿可通行的大路/);
+  elements.get('restoreAll').click();
+  assert.match(elements.get('routeStatus').textContent, /骑行路线已生成/);
+  assert.match(elements.get('closedList').textContent, /当前没有封闭道路/);
 });

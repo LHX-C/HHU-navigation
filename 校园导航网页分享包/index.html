@@ -3,17 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>河海大学校园步行导航</title>
+  <title>河海大学校园导航</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header><h1>河海大学校园步行导航</h1><p>选择地点，查看步行路线、预计用时和道路状况。</p></header>
+  <header><h1>河海大学校园导航</h1><p>规划步行和骑行路线，查看预计用时和道路状况。</p></header>
   <main><div class="layout">
     <div class="left">
       <section class="card">
-        <div class="map-title"><h2>校园地点与道路</h2><span class="tag">点击地图地点可选择起点或终点</span></div>
+        <div class="map-title"><h2>校园地点与道路</h2><span class="tag">示意图 · 道路分类和坡度为演示数据</span></div>
         <svg id="map" viewBox="0 0 1000 710" role="img" aria-label="河海大学校园道路示意图"></svg>
-        <div class="status" id="mapStatus">当前选择起点；点击地图可设置起点，切换按钮可改选终点。</div>
+        <div class="map-legend" aria-label="地图图例">
+          <span><i class="sample main-road"></i>大路</span>
+          <span><i class="sample small-road"></i>小路</span>
+          <span><i class="sample route-road"></i>规划路线</span>
+          <span><i class="sample closed-road"></i>封路（箭头表示封闭方向）</span>
+        </div>
+        <div class="status" id="mapStatus" aria-live="polite">点击地图地点可设置起点，点击道路可选中该路段。</div>
       </section>
       <section class="card"><h2>地点目录</h2><div class="directory" id="directory"></div></section>
     </div>
@@ -23,26 +29,52 @@
         <div class="route-grid">
           <div class="field"><label for="start">起点</label><select id="start"></select></div>
           <div class="field"><label for="end">终点</label><select id="end"></select></div>
+          <div class="field wide"><label for="travelMode">出行方式</label><select id="travelMode"><option value="walk">步行</option><option value="bike">骑行（仅走大路）</option></select></div>
           <div class="field wide"><label>路线偏好</label><div class="mode-row" id="modes">
-            <button class="mode-option active" data-mode="distance">少走路</button>
-            <button class="mode-option" data-mode="time">更省时间</button>
-            <button class="mode-option" data-mode="accessible">平缓好走</button>
+            <button class="mode-option active" data-mode="distance" aria-pressed="true">距离最短</button>
+            <button class="mode-option" data-mode="time" aria-pressed="false">更省时间</button>
+            <button class="mode-option" data-mode="accessible" aria-pressed="false">平缓好走</button>
           </div><div class="hint" id="modeDescription"></div></div>
           <div class="field"><label for="via">添加途经地点</label><select id="via"></select></div>
           <div class="field"><label for="order">途经顺序</label><select id="order"><option value="fixed">按添加顺序</option><option value="auto">自动安排顺序</option></select></div>
         </div>
         <div class="controls"><button id="addVia">添加途经点</button><button id="plan" class="primary">查询路线</button><button id="pickStart">在图上选起点</button><button id="pickEnd">在图上选终点</button><button id="pickVia">在图上选途经点</button></div>
-        <div id="viaChips" class="chips"></div><div id="routeStatus" class="status">请选择起点和终点。</div>
-        <div class="stats"><div class="stat"><strong id="totalDistance">—</strong><span>路线距离</span></div><div class="stat"><strong id="walkingTime">—</strong><span>步行时间</span></div><div class="stat"><strong id="stopTime">—</strong><span>途经点停留</span></div><div class="stat"><strong id="totalTime">—</strong><span>预计总耗时</span></div></div>
+        <div id="viaChips" class="chips"></div><div id="routeStatus" class="status" aria-live="polite">请选择起点和终点。</div>
+        <div class="stats"><div class="stat"><strong id="totalDistance">—</strong><span>路线距离</span></div><div class="stat"><strong id="walkingTime">—</strong><span id="travelTimeLabel">步行时间</span></div><div class="stat"><strong id="stopTime">—</strong><span>途经点停留</span></div><div class="stat"><strong id="totalTime">—</strong><span>预计总耗时</span></div></div>
         <ol id="directions" class="route-list"></ol>
+      </section>
+      <section class="card road-panel">
+        <h2>道路设置</h2>
+        <div class="field"><label for="roadSelect">选择路段</label><select id="roadSelect"></select></div>
+        <p id="roadDetails" class="hint road-details"></p>
+        <div class="road-settings">
+          <section>
+            <h3>坡度</h3>
+            <p class="hint" id="slopeDirection"></p>
+            <div class="controls">
+              <label class="label" for="roadSlope">坡度 (%)</label>
+              <input id="roadSlope" type="number" min="-30" max="30" step="any" aria-describedby="slopeDirection slopeHelp">
+              <button id="applySlope">应用坡度</button>
+              <button id="restoreSlope">恢复默认</button>
+            </div>
+            <p class="hint" id="slopeHelp">按所标方向填写。正值为上坡，负值为下坡，0 为平路。</p>
+          </section>
+          <section>
+            <h3>临时封路</h3>
+            <div class="field"><label for="roadDirection">管制方向</label><select id="roadDirection"></select></div>
+            <div class="controls closure-actions">
+              <button id="closeRoad">封闭所选方向</button>
+              <button id="restoreRoad">恢复所选方向</button>
+              <button id="restoreAll">恢复全部封路</button>
+            </div>
+            <div id="closedList" class="closed-list">当前没有封闭道路。</div>
+          </section>
+        </div>
+        <p id="roadStatus" class="status" aria-live="polite"></p>
       </section>
       <section class="card">
         <h2>查找地点</h2><div class="controls"><input id="search" placeholder="输入地点名称或编号" aria-label="搜索地点"></div>
         <div id="searchCount" class="search-count"></div><div id="searchResults" class="search-results"></div>
-      </section>
-      <section class="card">
-        <h2>临时道路管制</h2><div class="controls"><select id="roadSelect" style="flex:1;min-width:240px"></select><button id="closeRoad">设置封闭</button><button id="restoreRoad">恢复通行</button><button id="restoreAll">全部恢复</button></div>
-        <div class="hint">道路状态变化后，请重新查询路线。</div><div id="closedList" class="closed-list">当前没有封闭道路。</div>
       </section>
     </div>
   </div></main>

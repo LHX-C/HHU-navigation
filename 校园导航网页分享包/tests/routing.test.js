@@ -84,3 +84,53 @@ test('the requested campus destinations have direct walking links', () => {
     assert.deepEqual(route.places, [start, end]);
   });
 });
+
+test('slope overrides give opposite grades and change which direction takes the direct road', () => {
+  const sample = global.CampusNavRouting.createPlanner([{}, {}, {}], [
+    { from: 0, to: 1, key: '0-1', distance: 100, grade: 0, isMainRoad: true },
+    { from: 0, to: 2, key: '0-2', distance: 60, grade: 0, isMainRoad: true },
+    { from: 2, to: 1, key: '1-2', distance: 60, grade: 0, isMainRoad: true }
+  ]);
+  const slopeOverrides = new Map([['0-1', 0.20]]);
+  for (const travelMode of ['walk', 'bike']) {
+    const query = { travelMode, slopeOverrides };
+    const uphill = sample.planRoute({ ...query, start: 0, end: 1, preference: 'distance' });
+    const downhill = sample.planRoute({ ...query, start: 1, end: 0, preference: 'time' });
+    assert.equal(uphill.distance, downhill.distance);
+    assert.equal(uphill.legs[0].edges[0].grade, 0.20);
+    assert.equal(downhill.legs[0].edges[0].grade, -0.20);
+    assert.ok(uphill.travelSeconds > downhill.travelSeconds);
+    assert.deepEqual(sample.planRoute({ ...query, start: 0, end: 1, preference: 'time' }).places, [0, 2, 1]);
+    assert.deepEqual(downhill.places, [1, 0]);
+  }
+});
+
+test('cycling uses only main roads for every preference and when automatically ordering waypoints', () => {
+  for (const preference of ['distance', 'time', 'accessible']) {
+    const route = planner.planRoute({ ...routeOptions, travelMode: 'bike', preference });
+    assert.ok(route.distance > routeFor('distance').distance);
+    assert.ok(route.legs.flatMap((leg) => leg.edges).every((edge) => edge.isMainRoad && !edge.stairs));
+  }
+  const route = planner.planRoute({
+    ...routeOptions, travelMode: 'bike', preference: 'time', orderPreference: 'auto', waypoints: [19, 5],
+    closedRoads: new Set(['1>14'])
+  });
+  assert.equal(route, null, 'cycling must not use a side road when the only main-road exit is closed');
+
+  const openRoute = planner.planRoute({
+    ...routeOptions, travelMode: 'bike', preference: 'time', orderPreference: 'auto', waypoints: [19, 5]
+  });
+  assert.deepEqual([...openRoute.waypoints].sort((a, b) => a - b), [5, 19]);
+  assert.ok(openRoute.legs.flatMap((leg) => leg.edges).every((edge) => edge.isMainRoad));
+});
+
+test('directed closures block just the selected direction while a full closure blocks both', () => {
+  const query = { ...routeOptions, start: 1, end: 14, travelMode: 'bike', preference: 'distance' };
+  const closedRoads = new Set(['1>14']);
+  assert.equal(planner.planRoute({ ...query, closedRoads }), null);
+  assert.deepEqual(planner.planRoute({ ...query, start: 14, end: 1, closedRoads }).places, [14, 1]);
+  closedRoads.add('14>1');
+  assert.equal(planner.planRoute({ ...query, start: 14, end: 1, closedRoads }), null);
+  closedRoads.clear();
+  assert.deepEqual(planner.planRoute({ ...query, closedRoads }).places, [1, 14]);
+});

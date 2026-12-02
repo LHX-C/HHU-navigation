@@ -6,3 +6,59 @@
     .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls select,.controls input,.controls button{font:inherit;border:1px solid var(--line);border-radius:7px;background:white;padding:8px 10px;color:var(--ink)}.controls select,.controls input{min-height:37px}.controls button{cursor:pointer}.controls button.primary{background:var(--blue);border-color:var(--blue);color:white}.controls button.pick-active{background:var(--blue2);border-color:#9bcbd4;color:#155c75}.controls button:hover{filter:brightness(.97)}.controls button:disabled{opacity:.45;cursor:default}
     .field{display:grid;gap:5px;flex:1;min-width:150px}.field label,.label{font-size:12px;color:var(--muted)}.route-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}.route-grid .wide{grid-column:1/-1}.mode-row{display:flex;gap:7px;flex-wrap:wrap}.mode-option{border:1px solid var(--line);border-radius:20px;padding:6px 10px;cursor:pointer;color:#496174}.mode-option.active{background:var(--blue2);border-color:#9bcbd4;color:#155c75}.status{font-size:12px;color:var(--muted);min-height:20px;margin-top:7px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.stat{background:#f3f8f9;border-radius:8px;padding:9px}.stat strong{display:block;font-size:17px}.stat span{font-size:11px;color:var(--muted)}.route-list{margin:9px 0 0;padding:0;list-style:none;display:grid;gap:6px}.route-list li{padding:7px 9px;background:#f6f9fa;border-radius:7px}.route-list li b{color:var(--blue)}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.chip{background:#eff3f6;border-radius:16px;padding:4px 9px;font-size:12px}.chip button{border:0;background:none;cursor:pointer;color:#6d7880;margin-left:4px}.search-count{font-size:12px;color:var(--muted);margin-top:7px}.search-results{display:grid;gap:5px;margin-top:8px;max-height:250px;overflow:auto}.search-row{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:5px 7px;background:#f7f9fa;border-radius:6px;font-size:12px}.search-row>span:last-child{display:flex;gap:4px;flex-wrap:wrap}.search-row button{border:1px solid var(--line);background:white;border-radius:5px;padding:4px 6px;cursor:pointer;color:var(--ink);font-size:11px;white-space:nowrap}.closed-list{font-size:12px;color:var(--red);margin-top:7px}.directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.directory details{border:1px solid var(--line);border-radius:8px;padding:7px 9px}.directory summary{cursor:pointer;font-weight:600;font-size:12px}.directory button{display:block;border:0;background:none;color:var(--muted);padding:3px 0;cursor:pointer;text-align:left;font:inherit;font-size:12px}.hint{font-size:11px;color:var(--muted)}
     @media(max-width:920px){.layout{grid-template-columns:1fr}.right{grid-template-columns:1fr}.map-title{align-items:flex-start;flex-direction:column}main{padding:12px}.stats{grid-template-columns:repeat(2,1fr)}}
+
+.layout > div,
+.field { min-width: 0; }
+.field select {
+  display: block;
+  width: 100%;
+  min-height: 37px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+}
+
+.edge { cursor: pointer; }
+.edge.main-road { stroke: #6f8a8e; stroke-width: 4; }
+.edge.small-road { stroke-dasharray: 5 4; }
+.edge.selected-road { stroke: var(--orange); }
+.route-indicator,
+.closure-indicator {
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.route-indicator { stroke: var(--blue); stroke-width: 6; }
+.closure-indicator { stroke: var(--red); stroke-width: 4; stroke-dasharray: 7 6; }
+.closure-arrow { fill: var(--red); }
+.edge-label { pointer-events: none; }
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.map-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.sample { display: block; width: 18px; border-top: 3px solid #6f8a8e; }
+.sample.small-road { border-top-style: dashed; border-top-color: #aebfc0; }
+.sample.route-road { border-top-color: var(--blue); }
+.sample.closed-road { border-top-style: dashed; border-top-color: var(--red); }
+
+.road-details { margin: 7px 0 0; }
+.road-settings { display: grid; gap: 12px; margin-top: 12px; }
+.road-settings section {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.road-settings h3 { margin: 0 0 8px; font-size: 14px; }
+.road-settings p { margin: 6px 0; }
+.road-settings input { width: 92px; }
+.road-panel > .status { margin: 6px 0 0; min-height: 0; }
+.closure-actions { margin-top: 8px; }
+.segment-details { margin-top: 5px; font-size: 12px; }
