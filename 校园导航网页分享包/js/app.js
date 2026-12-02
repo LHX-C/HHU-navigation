@@ -1,5 +1,5 @@
 (function () {
-  const { places, groups, roads, maxGrade = 0.30 } = window.CampusNavData;
+  const { places, roads, maxGrade = 0.30 } = window.CampusNavData;
   const placeNames = places.map((place) => place.name);
   const planner = window.CampusNavRouting.createPlanner(places, roads);
   const state = {
@@ -18,25 +18,18 @@
 
   const element = (id) => document.getElementById(id);
 
-  function placeLabel(index) {
-    return `${String(index + 1).padStart(2, '0')} · ${places[index].name}`;
-  }
-
-  function fillPlaceSelect(id) {
-    element(id).innerHTML = placeNames
-      .map((name, index) => `<option value="${index}">${placeLabel(index)}</option>`)
-      .join('');
-  }
-
   function updateMapStatus(message) {
     element('mapStatus').textContent = message;
   }
 
   function setPickMode(mode) {
     state.pickMode = mode;
-    element('pickStart').classList.toggle('pick-active', mode === 'start');
-    element('pickEnd').classList.toggle('pick-active', mode === 'end');
-    element('pickVia').classList.toggle('pick-active', mode === 'via');
+    for (const [pickMode, id] of Object.entries({ start: 'pickStart', end: 'pickEnd', via: 'pickVia' })) {
+      const button = element(id);
+      const active = mode === pickMode;
+      button.classList.toggle('pick-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
     const messages = {
       start: '当前选择起点；点击地图可更改起点，切换按钮可改选终点或途经点。',
       end: '当前选择终点；点击地图可更改终点，切换按钮可改选起点或途经点。',
@@ -66,39 +59,15 @@
   function selectPlaceFromMap(index) {
     if (state.pickMode === 'start') {
       state.start = index;
-      element('start').value = index;
       updateMapStatus(`起点已设为${placeNames[index]}；继续点击可更改起点。`);
     } else if (state.pickMode === 'end') {
       state.end = index;
-      element('end').value = index;
       updateMapStatus(`终点已设为${placeNames[index]}；继续点击可更改终点。`);
     } else {
       addWaypoint(index);
       return;
     }
     updateRouteAfterInput();
-  }
-
-  function renderDirectory() {
-    const directory = element('directory');
-    directory.innerHTML = '';
-
-    Object.entries(groups).forEach(([groupName, placeIndexes]) => {
-      const section = document.createElement('details');
-      section.innerHTML = `<summary>${groupName}</summary>`;
-      placeIndexes.forEach((index) => {
-        const button = document.createElement('button');
-        button.textContent = placeNames[index];
-        button.addEventListener('click', () => {
-          state.start = index;
-          element('start').value = index;
-          setPickMode('start');
-          updateRouteAfterInput();
-        });
-        section.append(button);
-      });
-      directory.append(section);
-    });
   }
 
   function renderWaypoints() {
@@ -175,8 +144,6 @@
 
   function planRoute() {
     state.hasQuery = true;
-    state.start = Number(element('start').value);
-    state.end = Number(element('end').value);
     state.routePlaces = [];
 
     if (state.waypoints.includes(state.start) || state.waypoints.includes(state.end)) {
@@ -208,40 +175,6 @@
   function updateRouteAfterInput() {
     if (state.hasQuery) planRoute();
     else drawMap();
-  }
-
-  function renderSearch() {
-    const query = element('search').value.trim();
-    const results = places.map((place, index) => ({ place, index })).filter(({ place, index }) => {
-      return !query || place.name.includes(query) || place.source.includes(query) || String(index + 1).includes(query);
-    });
-
-    element('searchCount').textContent = query ? `找到 ${results.length} 个地点` : `全部 ${results.length} 个地点`;
-    element('searchResults').innerHTML = results.length
-      ? results.map(({ index }) => {
-        return `<div class="search-row"><span>${placeLabel(index)}</span><span><button data-start="${index}">设为起点</button><button data-end="${index}">设为终点</button><button data-via="${index}">设为途经点</button></span></div>`;
-      }).join('')
-      : '<div class="hint">没有找到匹配地点。</div>';
-
-    element('searchResults').querySelectorAll('[data-start]').forEach((button) => {
-      button.addEventListener('click', () => {
-        state.start = Number(button.dataset.start);
-        element('start').value = state.start;
-        setPickMode('start');
-        updateRouteAfterInput();
-      });
-    });
-    element('searchResults').querySelectorAll('[data-end]').forEach((button) => {
-      button.addEventListener('click', () => {
-        state.end = Number(button.dataset.end);
-        element('end').value = state.end;
-        setPickMode('end');
-        updateRouteAfterInput();
-      });
-    });
-    element('searchResults').querySelectorAll('[data-via]').forEach((button) => {
-      button.addEventListener('click', () => addWaypoint(Number(button.dataset.via)));
-    });
   }
 
   function addWaypoint(index) {
@@ -368,22 +301,8 @@
   }
 
   function initializeControls() {
-    ['start', 'end', 'via'].forEach(fillPlaceSelect);
-    element('start').value = state.start;
-    element('end').value = state.end;
-    element('via').value = 7;
     element('travelMode').value = state.travelMode;
 
-    element('start').addEventListener('change', (event) => {
-      state.start = Number(event.target.value);
-      setPickMode('start');
-      updateRouteAfterInput();
-    });
-    element('end').addEventListener('change', (event) => {
-      state.end = Number(event.target.value);
-      setPickMode('end');
-      updateRouteAfterInput();
-    });
     element('travelMode').addEventListener('change', (event) => {
       state.travelMode = event.target.value;
       element('travelTimeLabel').textContent = `${travelLabel()}时间`;
@@ -392,11 +311,9 @@
     });
     element('order').addEventListener('change', updateRouteAfterInput);
     element('plan').addEventListener('click', planRoute);
-    element('addVia').addEventListener('click', () => addWaypoint(Number(element('via').value)));
     element('pickStart').addEventListener('click', () => setPickMode('start'));
     element('pickEnd').addEventListener('click', () => setPickMode('end'));
     element('pickVia').addEventListener('click', () => setPickMode('via'));
-    element('search').addEventListener('input', renderSearch);
 
     const preferences = element('modes').querySelectorAll('[data-mode]');
     preferences.forEach((button) => {
@@ -439,9 +356,7 @@
 
   function initialize() {
     initializeControls();
-    renderDirectory();
     renderWaypoints();
-    renderSearch();
     renderRoads();
     renderSelectedRoad(true);
     updateModeDescription();

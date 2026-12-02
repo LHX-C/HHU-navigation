@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const test = require('node:test');
 
 class FakeElement {
@@ -55,23 +56,13 @@ class FakeElement {
   }
 }
 
+const page = readFileSync(require.resolve('../index.html'), 'utf8');
+const elementIds = [...page.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
 const elements = new Map();
 global.window = global;
 global.document = {
   getElementById(id) {
-    if (!elements.has(id)) {
-      const item = new FakeElement(id);
-      if (id === 'order') item.value = 'fixed';
-      if (id === 'modes') {
-        item.children = ['distance', 'time', 'accessible'].map((mode) => {
-          const button = new FakeElement();
-          button.dataset.mode = mode;
-          return button;
-        });
-      }
-      elements.set(id, item);
-    }
-    return elements.get(id);
+    return elements.get(id) ?? null;
   },
   createElement: () => new FakeElement(),
   createElementNS: () => new FakeElement()
@@ -83,6 +74,13 @@ require('../js/map.js');
 
 test.beforeEach(() => {
   elements.clear();
+  for (const id of elementIds) elements.set(id, new FakeElement(id));
+  elements.get('order').value = 'fixed';
+  elements.get('modes').children = ['distance', 'time', 'accessible'].map((mode) => {
+    const button = new FakeElement();
+    button.dataset.mode = mode;
+    return button;
+  });
   const app = require.resolve('../js/app.js');
   delete require.cache[app];
   require(app);
@@ -93,6 +91,13 @@ function mapPlace(index) {
     return child.attributes.class?.split(' ').includes('node')
       && child.attributes.transform === `translate(${CampusNavData.places[index].x},${CampusNavData.places[index].y})`;
   });
+}
+
+function chooseEndpoints(start, end) {
+  elements.get('pickStart').click();
+  mapPlace(start).click();
+  elements.get('pickEnd').click();
+  mapPlace(end).click();
 }
 
 test('map selection mode adds multiple valid waypoints and stays active', () => {
@@ -106,11 +111,10 @@ test('map selection mode adds multiple valid waypoints and stays active', () => 
   assert.match(elements.get('mapStatus').textContent, /连续点击地图/);
 });
 
-test('place selectors use the webpage sequence instead of source-map numbers', () => {
-  assert.match(elements.get('start').innerHTML, /<option value="0">01 · 北门<\/option>/);
-  assert.match(elements.get('start').innerHTML, /<option value="8">09 · 人工智能与自动化学院楼<\/option>/);
-  assert.match(elements.get('start').innerHTML, /<option value="24">25 · 展览馆、音乐厅与剧场<\/option>/);
-  assert.doesNotMatch(elements.get('start').innerHTML, /（.*?）/);
+test('map place labels use the webpage sequence instead of source-map numbers', () => {
+  assert.match(mapPlace(0).innerHTML, /<title>北门<\/title>.*<text y="4">01<\/text>/);
+  assert.match(mapPlace(8).innerHTML, /<title>人工智能与自动化学院楼<\/title>.*<text y="4">09<\/text>/);
+  assert.match(mapPlace(24).innerHTML, /<title>展览馆、音乐厅与剧场<\/title>.*<text y="4">25<\/text>/);
 });
 
 test('map selection rejects endpoints, duplicate waypoints, and more than five', () => {
@@ -130,8 +134,7 @@ test('map selection rejects endpoints, duplicate waypoints, and more than five',
 });
 
 test('road slope editor displays opposite directions and updates ride time', () => {
-  elements.get('start').change(1);
-  elements.get('end').change(14);
+  chooseEndpoints(1, 14);
   elements.get('travelMode').change('bike');
   elements.get('plan').click();
 
@@ -162,8 +165,7 @@ test('road slope editor displays opposite directions and updates ride time', () 
 });
 
 test('a single-direction closure immediately reroutes and keeps the reverse direction available', () => {
-  elements.get('start').change(1);
-  elements.get('end').change(14);
+  chooseEndpoints(1, 14);
   elements.get('travelMode').change('bike');
   elements.get('plan').click();
 
@@ -176,8 +178,7 @@ test('a single-direction closure immediately reroutes and keeps the reverse dire
     return attributes.class === 'closure-indicator' && attributes['marker-end'];
   }));
 
-  elements.get('start').change(14);
-  elements.get('end').change(1);
+  chooseEndpoints(14, 1);
   assert.match(elements.get('routeStatus').textContent, /骑行路线已生成/);
   assert.match(elements.get('directions').innerHTML, /学生宿舍一区 → 西门/);
 

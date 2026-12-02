@@ -116,7 +116,17 @@
       if (waypoints.includes(index)) classNames.push('via');
       node.setAttribute('class', classNames.join(' '));
       node.setAttribute('transform', `translate(${place.x},${place.y})`);
+      node.setAttribute('role', 'button');
+      node.setAttribute('aria-label', place.name);
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('data-place-index', index);
       node.addEventListener('click', () => onPlaceClick(index));
+      node.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onPlaceClick(index);
+        svg.querySelector(`[data-place-index="${index}"]`)?.focus();
+      });
       node.innerHTML = `<title>${place.name}</title><circle r="18"></circle><text y="4">${String(index + 1).padStart(2, '0')}</text><text class="node-name" y="32">${place.shortName}</text>`;
       svg.append(node);
     });
