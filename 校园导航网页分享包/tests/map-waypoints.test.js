@@ -72,15 +72,28 @@ require('../js/data.js');
 require('../js/routing.js');
 require('../js/map.js');
 
+function createModeButtons(groupId) {
+  const group = page.match(new RegExp(
+    '<([a-z]+)\\b[^>]*\\bid="' + groupId + '"[^>]*>([\\s\\S]*?)</\\1>'
+  ));
+  assert.ok(group, 'Missing mode group: ' + groupId);
+
+  return [...group[2].matchAll(/<button\b([^>]*)>/g)].map(([, attributes]) => {
+    const button = new FakeElement();
+    button.dataset.mode = attributes.match(/\bdata-mode="([^"]+)"/)[1];
+    button.setAttribute('aria-pressed', attributes.match(/\baria-pressed="([^"]+)"/)[1]);
+    const classes = attributes.match(/\bclass="([^"]+)"/)?.[1].split(/\s+/) ?? [];
+    button.classList.toggle('active', classes.includes('active'));
+    return button;
+  });
+}
+
 test.beforeEach(() => {
   elements.clear();
   for (const id of elementIds) elements.set(id, new FakeElement(id));
-  elements.get('order').value = 'fixed';
-  elements.get('modes').children = ['distance', 'time', 'accessible'].map((mode) => {
-    const button = new FakeElement();
-    button.dataset.mode = mode;
-    return button;
-  });
+  for (const id of ['travelMode', 'modes', 'order']) {
+    elements.get(id).children = createModeButtons(id);
+  }
   const app = require.resolve('../js/app.js');
   delete require.cache[app];
   require(app);
@@ -98,6 +111,20 @@ function chooseEndpoints(start, end) {
   mapPlace(start).click();
   elements.get('pickEnd').click();
   mapPlace(end).click();
+}
+
+function modeButton(groupId, mode) {
+  const button = elements.get(groupId).children.find((option) => option.dataset.mode === mode);
+  assert.ok(button, 'Missing mode button: ' + groupId + '/' + mode);
+  return button;
+}
+
+function assertSelectedMode(groupId, mode) {
+  for (const button of elements.get(groupId).children) {
+    const selected = button.dataset.mode === mode;
+    assert.equal(button.attributes['aria-pressed'], String(selected));
+    assert.equal(button.activeClasses.has('active'), selected);
+  }
 }
 
 test('map selection mode adds multiple valid waypoints and stays active', () => {
@@ -133,9 +160,29 @@ test('map selection rejects endpoints, duplicate waypoints, and more than five',
   assert.match(elements.get('routeStatus').textContent, /最多添加 5 个/);
 });
 
+test('waypoint order buttons recalculate an existing route and keep one mode selected', () => {
+  elements.get('pickVia').click();
+  mapPlace(5).click();
+  mapPlace(8).click();
+  elements.get('plan').click();
+  assertSelectedMode('order', 'fixed');
+  assert.equal(elements.get('totalDistance').textContent, '1075 米');
+
+  modeButton('order', 'auto').click();
+  assertSelectedMode('order', 'auto');
+  assert.equal(elements.get('totalDistance').textContent, '700 米');
+  assert.match(elements.get('routeStatus').textContent, /人工智能与自动化学院楼 → 公共教学楼/);
+
+  modeButton('order', 'fixed').click();
+  assertSelectedMode('order', 'fixed');
+  assert.equal(elements.get('totalDistance').textContent, '1075 米');
+});
+
 test('road slope editor displays opposite directions and updates ride time', () => {
   chooseEndpoints(1, 14);
-  elements.get('travelMode').change('bike');
+  assertSelectedMode('travelMode', 'walk');
+  modeButton('travelMode', 'bike').click();
+  assertSelectedMode('travelMode', 'bike');
   elements.get('plan').click();
 
   const { places } = CampusNavData;
@@ -166,7 +213,7 @@ test('road slope editor displays opposite directions and updates ride time', () 
 
 test('a single-direction closure immediately reroutes and keeps the reverse direction available', () => {
   chooseEndpoints(1, 14);
-  elements.get('travelMode').change('bike');
+  modeButton('travelMode', 'bike').click();
   elements.get('plan').click();
 
   elements.get('roadSelect').change('1-14');

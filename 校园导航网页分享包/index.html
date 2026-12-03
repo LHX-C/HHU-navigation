@@ -28,11 +28,11 @@
       <h2>路线规划</h2>
       <div class="route-grid">
         <div class="field">
-          <label for="travelMode">出行方式</label>
-          <select id="travelMode">
-            <option value="walk">步行</option>
-            <option value="bike">骑行（仅走大路）</option>
-          </select>
+          <span class="label" id="travelModeLabel">出行方式</span>
+          <div class="mode-row" id="travelMode" role="group" aria-labelledby="travelModeLabel">
+            <button class="mode-option active" data-mode="walk" aria-pressed="true">步行</button>
+            <button class="mode-option" data-mode="bike" aria-pressed="false">骑行（仅走大路）</button>
+          </div>
         </div>
         <div class="field">
           <span class="label" id="routePreference">路线偏好</span>
@@ -44,11 +44,11 @@
           <div class="hint" id="modeDescription"></div>
         </div>
         <div class="field">
-          <label for="order">途经顺序</label>
-          <select id="order">
-            <option value="fixed">按添加顺序</option>
-            <option value="auto">自动安排顺序</option>
-          </select>
+          <span class="label" id="orderLabel">途经顺序</span>
+          <div class="mode-row" id="order" role="group" aria-labelledby="orderLabel">
+            <button class="mode-option active" data-mode="fixed" aria-pressed="true">按添加顺序</button>
+            <button class="mode-option" data-mode="auto" aria-pressed="false">自动安排顺序</button>
+          </div>
         </div>
       </div>
       <div class="controls route-controls">

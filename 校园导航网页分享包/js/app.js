@@ -5,6 +5,7 @@
   const state = {
     mode: 'distance',
     travelMode: 'walk',
+    orderPreference: 'fixed',
     start: 1,
     end: 4,
     waypoints: [],
@@ -126,7 +127,7 @@
     element('stopTime').textContent = route.stopMinutes ? `${route.stopMinutes} 分钟` : '无';
     element('totalTime').textContent = formatDuration(route.totalSeconds);
 
-    const orderMessage = element('order').value === 'auto' && route.waypoints.length > 1
+    const orderMessage = state.orderPreference === 'auto' && route.waypoints.length > 1
       ? `已为你安排途经顺序：${route.waypoints.map((index) => placeNames[index]).join(' → ')}`
       : `${travelLabel()}路线已生成`;
     element('routeStatus').textContent = orderMessage;
@@ -157,7 +158,7 @@
       waypoints: state.waypoints,
       preference: state.mode,
       travelMode: state.travelMode,
-      orderPreference: element('order').value,
+      orderPreference: state.orderPreference,
       closedRoads: state.closedRoads,
       slopeOverrides: state.slopeOverrides
     });
@@ -300,33 +301,38 @@
     updateRoadState(`${directionLabel(road, 'forward')}已设为${slopeLabel(grade)}。`);
   }
 
-  function initializeControls() {
-    element('travelMode').value = state.travelMode;
+  function bindRouteOptions(id, onSelect) {
+    const options = element(id).querySelectorAll('[data-mode]');
+    options.forEach((button) => {
+      button.addEventListener('click', () => {
+        options.forEach((option) => {
+          const selected = option === button;
+          option.classList.toggle('active', selected);
+          option.setAttribute('aria-pressed', String(selected));
+        });
+        onSelect(button.dataset.mode);
+        updateRouteAfterInput();
+      });
+    });
+  }
 
-    element('travelMode').addEventListener('change', (event) => {
-      state.travelMode = event.target.value;
+  function initializeControls() {
+    bindRouteOptions('travelMode', (mode) => {
+      state.travelMode = mode;
       element('travelTimeLabel').textContent = `${travelLabel()}时间`;
       updateModeDescription();
-      updateRouteAfterInput();
     });
-    element('order').addEventListener('change', updateRouteAfterInput);
+    bindRouteOptions('modes', (mode) => {
+      state.mode = mode;
+      updateModeDescription();
+    });
+    bindRouteOptions('order', (order) => {
+      state.orderPreference = order;
+    });
     element('plan').addEventListener('click', planRoute);
     element('pickStart').addEventListener('click', () => setPickMode('start'));
     element('pickEnd').addEventListener('click', () => setPickMode('end'));
     element('pickVia').addEventListener('click', () => setPickMode('via'));
-
-    const preferences = element('modes').querySelectorAll('[data-mode]');
-    preferences.forEach((button) => {
-      button.addEventListener('click', () => {
-        preferences.forEach((option) => {
-          option.classList.toggle('active', option === button);
-          option.setAttribute('aria-pressed', String(option === button));
-        });
-        state.mode = button.dataset.mode;
-        updateModeDescription();
-        updateRouteAfterInput();
-      });
-    });
 
     element('roadSelect').addEventListener('change', (event) => selectRoad(event.target.value));
     element('applySlope').addEventListener('click', applySlope);

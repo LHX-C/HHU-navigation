@@ -23,19 +23,33 @@ main { max-width: 1450px; margin: auto; padding: 18px 22px 34px; }
     .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls select,.controls input,.controls button{font:inherit;border:1px solid var(--line);border-radius:7px;background:white;padding:8px 10px;color:var(--ink)}.controls select,.controls input{min-height:37px}.controls button{cursor:pointer}.controls button.primary{background:var(--blue);border-color:var(--blue);color:white}.controls button.pick-active{background:var(--blue2);border-color:#9bcbd4;color:#155c75}.controls button:hover{filter:brightness(.97)}.controls button:disabled{opacity:.45;cursor:default}
 .field { display: grid; gap: 5px; min-width: 0; }
 .field label, .label { font-size: 12px; color: var(--muted); }
-.route-grid { display: grid; gap: 15px; margin: 4px 0 18px; }
+.route-grid { display: grid; gap: 10px; margin: 4px 0 10px; }
+.route-grid .field + .field { padding-top: 10px; border-top: 1px solid var(--line); }
 .mode-row { display: flex; gap: 7px; flex-wrap: wrap; }
-.mode-option { border: 1px solid var(--line); border-radius: 20px; padding: 6px 10px; cursor: pointer; color: #496174; }
-.mode-option.active { background: var(--blue2); border-color: #9bcbd4; color: #155c75; }
+.mode-option,
+.route-controls button:not(.primary) {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #eef2f3;
+  color: #496174;
+  font: inherit;
+  cursor: pointer;
+}
+.mode-option.active,
+.route-controls button.pick-active { background: var(--blue2); border-color: #9bcbd4; color: #155c75; }
 
 .route-controls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
-.route-controls button { padding-inline: 6px; }
-.route-controls .primary { grid-column: 1 / -1; }
+.route-controls button:not(.primary) { padding-inline: 6px; }
+.route-controls .primary { grid-column: 1 / -1; border-radius: 999px; }
 .status { font-size: 12px; color: var(--muted); min-height: 20px; margin-top: 7px; }
+.route-panel > .status { margin-top: 0; padding-top: 8px; border-top: 1px solid var(--line); }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 0; }
 .stat { background: #f3f8f9; border-radius: 8px; padding: 12px; }
 .stat strong { display: block; font-size: 17px; }
@@ -108,7 +122,7 @@ main { max-width: 1450px; margin: auto; padding: 18px 22px 34px; }
 
 @media (min-width: 921px) {
   .route-panel { display: flex; flex-direction: column; }
-  .route-panel > .status { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+  .route-panel > .status { margin-top: auto; }
   .route-list { max-height: 11rem; overflow-y: auto; }
 }
 
