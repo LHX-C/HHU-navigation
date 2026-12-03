@@ -296,3 +296,13 @@ test('the teaching building to library closure arrow follows the signed directio
   assert.ok(arrowDirection('forward') > 0);
   assert.ok(arrowDirection('reverse') < 0);
 });
+
+test('the administration to place 24 road follows its marked entrance', () => {
+  chooseEndpoints(7, 24);
+  elements.get('plan').click();
+  assert.equal(elements.get('totalDistance').textContent, '130 米');
+  const route = elements.get('map-route').children.find((path) => path.dataset.roadKey === '7-24');
+  assert.ok(route);
+  assert.deepEqual(pathCoordinates(route).slice(-2), [900, 712]);
+  assert.deepEqual(CampusNavGeometry.roadShapes['7-24'].at(-1), CampusNavGeometry.roadShapes['4-24'].at(-1));
+});
