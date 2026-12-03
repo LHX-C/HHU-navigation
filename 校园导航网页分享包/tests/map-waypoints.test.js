@@ -23,10 +23,23 @@ class FakeElement {
 
   setAttribute(name, value) {
     this.attributes[name] = String(value);
+    if (name === 'class') this.activeClasses = new Set(String(value).split(/\s+/));
+    if (name.startsWith('data-')) {
+      const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = String(value);
+    }
   }
 
-  append(child) {
-    this.children.push(child);
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
+  append(...children) {
+    this.children.push(...children);
+  }
+
+  replaceChildren(...children) {
+    this.children = children;
   }
 
   addEventListener(type, listener) {
@@ -34,7 +47,7 @@ class FakeElement {
   }
 
   click() {
-    this.listeners.click?.({ target: this });
+    this.listeners.click?.({ type: 'click', target: this, detail: 0 });
   }
 
   change(value) {
@@ -70,6 +83,8 @@ global.document = {
 
 require('../js/data.js');
 require('../js/routing.js');
+require('../js/map-geometry.js');
+require('../js/map-viewport.js');
 require('../js/map.js');
 
 function createModeButtons(groupId) {
@@ -100,10 +115,15 @@ test.beforeEach(() => {
 });
 
 function mapPlace(index) {
-  return elements.get('map').children.find((child) => {
-    return child.attributes.class?.split(' ').includes('node')
-      && child.attributes.transform === `translate(${CampusNavData.places[index].x},${CampusNavData.places[index].y})`;
-  });
+  return elements.get('map-places').children.find((child) => child.dataset.placeIndex === String(index));
+}
+
+function mapRoad(key) {
+  return elements.get('map-roads').children.find((child) => child.dataset.roadKey === key);
+}
+
+function pathCoordinates(element) {
+  return element.getAttribute('d').match(/-?\d+(?:\.\d+)?/g).map(Number);
 }
 
 function chooseEndpoints(start, end) {
@@ -138,10 +158,28 @@ test('map selection mode adds multiple valid waypoints and stays active', () => 
   assert.match(elements.get('mapStatus').textContent, /连续点击地图/);
 });
 
-test('map place labels use the webpage sequence instead of source-map numbers', () => {
-  assert.match(mapPlace(0).innerHTML, /<title>北门<\/title>.*<text y="4">01<\/text>/);
-  assert.match(mapPlace(8).innerHTML, /<title>人工智能与自动化学院楼<\/title>.*<text y="4">09<\/text>/);
-  assert.match(mapPlace(24).innerHTML, /<title>展览馆、音乐厅与剧场<\/title>.*<text y="4">25<\/text>/);
+test('every navigation place and road has its own named map target', () => {
+  const { places, roads } = CampusNavData;
+  assert.equal(elements.get('map-places').children.length, places.length);
+  assert.equal(elements.get('map-roads').children.length, roads.length);
+  places.forEach((place, index) => {
+    const target = mapPlace(index);
+    assert.ok(target.getAttribute('aria-label').includes(place.name));
+    const shape = target.children.find((child) => child.activeClasses.has('place-shape'));
+    assert.equal(shape.getAttribute('d'), CampusNavGeometry.placeShapes[index]);
+    const number = target.children.find((child) => child.activeClasses.has('map-number'));
+    assert.equal(number.textContent, String(index + 1).padStart(2, '0'));
+  });
+  roads.forEach((road) => {
+    const target = mapRoad(road.key);
+    const label = target.getAttribute('aria-label');
+    assert.ok(label.includes(places[road.from].name) && label.includes(places[road.to].name));
+    const outline = target.children.find((child) => child.activeClasses.has('road-target'));
+    const drawn = pathCoordinates(outline);
+    const points = CampusNavGeometry.roadShapes[road.key];
+    const oriented = drawn[0] === points[0][0] && drawn[1] === points[0][1] ? points : points.slice().reverse();
+    assert.deepEqual(drawn, oriented.flat());
+  });
 });
 
 test('map selection rejects endpoints, duplicate waypoints, and more than five', () => {
@@ -185,12 +223,7 @@ test('road slope editor displays opposite directions and updates ride time', () 
   assertSelectedMode('travelMode', 'bike');
   elements.get('plan').click();
 
-  const { places } = CampusNavData;
-  const road = elements.get('map').children.find(({ attributes }) => {
-    return attributes.class?.split(' ').includes('main-road')
-      && attributes.x1 === String(places[1].x) && attributes.x2 === String(places[14].x);
-  });
-  road.click();
+  mapRoad('1-14').click();
   assert.equal(elements.get('roadSelect').value, '1-14');
   assert.match(elements.get('slopeDirection').textContent, /西门 → 学生宿舍一区/);
   const flatTime = elements.get('walkingTime').textContent;
@@ -221,8 +254,8 @@ test('a single-direction closure immediately reroutes and keeps the reverse dire
   elements.get('closeRoad').click();
   assert.match(elements.get('closedList').textContent, /已封闭：西门 → 学生宿舍一区/);
   assert.match(elements.get('routeStatus').textContent, /无法沿可通行的大路/);
-  assert.ok(elements.get('map').children.some(({ attributes }) => {
-    return attributes.class === 'closure-indicator' && attributes['marker-end'];
+  assert.ok(elements.get('map-closures').children.some(({ attributes }) => {
+    return attributes['data-road-key'] === '1-14' && attributes['marker-end'];
   }));
 
   chooseEndpoints(14, 1);
@@ -236,4 +269,30 @@ test('a single-direction closure immediately reroutes and keeps the reverse dire
   elements.get('restoreAll').click();
   assert.match(elements.get('routeStatus').textContent, /骑行路线已生成/);
   assert.match(elements.get('closedList').textContent, /当前没有封闭道路/);
+});
+
+test('the teaching building to library closure arrow follows the signed direction of the road', () => {
+  chooseEndpoints(5, 4);
+  elements.get('plan').click();
+  const route = elements.get('map-route').children.find((path) => path.dataset.roadKey === '4-5');
+  const points = pathCoordinates(route);
+  // The route follows the five points from the supplied map in either traversal direction.
+  const fromLibrary = [708, 550, 680, 550, 671, 542, 671, 509, 679, 488];
+  const fromTeaching = [679, 488, 671, 509, 671, 542, 680, 550, 708, 550];
+  assert.deepEqual(points, points[0] === 708 ? fromLibrary : fromTeaching);
+
+  elements.get('roadSelect').change('4-5');
+  function arrowDirection(direction) {
+    elements.get('roadDirection').change(direction);
+    elements.get('closeRoad').click();
+    const arrow = elements.get('map-closures').children.find((path) => {
+      return path.dataset.roadKey === '4-5' && path.getAttribute('marker-end');
+    });
+    const coords = pathCoordinates(arrow);
+    elements.get('restoreRoad').click();
+    // Dot product against the vector from the teaching building entrance to the library entrance.
+    return (coords.at(-2) - coords[0]) * (708 - 679) + (coords.at(-1) - coords[1]) * (550 - 488);
+  }
+  assert.ok(arrowDirection('forward') > 0);
+  assert.ok(arrowDirection('reverse') < 0);
 });

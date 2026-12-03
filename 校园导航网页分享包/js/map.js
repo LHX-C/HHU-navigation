@@ -1,136 +1,162 @@
 (function () {
-  const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+  const { placeShapes, placeAnchors, roadShapes } = window.CampusNavGeometry;
 
-  function makeSvgElement(name) {
-    return document.createElementNS(SVG_NAMESPACE, name);
+  function svgElement(tag, attributes = {}) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
   }
 
-  function makeLine(from, to, className) {
-    const line = makeSvgElement('line');
-    line.setAttribute('x1', from.x);
-    line.setAttribute('y1', from.y);
-    line.setAttribute('x2', to.x);
-    line.setAttribute('y2', to.y);
-    line.setAttribute('class', className);
-    return line;
-  }
-
-  function addClosureMarker(svg) {
-    const defs = makeSvgElement('defs');
-    const marker = makeSvgElement('marker');
-    marker.setAttribute('id', 'road-closure-arrow');
-    marker.setAttribute('viewBox', '0 0 10 10');
-    marker.setAttribute('refX', '9');
-    marker.setAttribute('refY', '5');
-    marker.setAttribute('markerWidth', '4');
-    marker.setAttribute('markerHeight', '4');
-    marker.setAttribute('orient', 'auto');
-    const arrow = makeSvgElement('path');
-    arrow.setAttribute('d', 'M 0 0 L 10 5 L 0 10 Z');
-    arrow.setAttribute('class', 'closure-arrow');
-    marker.append(arrow);
-    defs.append(marker);
-    svg.append(defs);
-  }
-
-  function partialClosure(from, to) {
-    // Offset the red arrow so a route using the open direction stays visible.
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.hypot(dx, dy);
-    const offset = 6;
-    const pointAt = (ratio) => ({
-      x: from.x + dx * ratio - offset * dy / length,
-      y: from.y + dy * ratio + offset * dx / length
+  function mapButton(attributes, label, activate) {
+    const group = svgElement('g', { ...attributes, role: 'button', tabindex: 0, 'aria-label': label });
+    group.addEventListener('click', activate);
+    group.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      activate(event);
     });
-    const line = makeLine(pointAt(0.22), pointAt(0.75), 'closure-indicator');
-    line.setAttribute('marker-end', 'url(#road-closure-arrow)');
-    return line;
+    return group;
   }
 
-  function drawMap({
-    svg, places, roads, start, end, waypoints, routePlaces, closedRoads,
-    slopeOverrides, selectedRoadKey, onPlaceClick, onRoadClick
-  }) {
-    svg.innerHTML = '';
+  function pathData(points) {
+    return 'M' + points.map((point) => point.join(' ')).join('L');
+  }
 
-    const background = makeSvgElement('rect');
-    background.setAttribute('class', 'map-ground');
-    background.setAttribute('x', '0');
-    background.setAttribute('y', '0');
-    background.setAttribute('width', '1000');
-    background.setAttribute('height', '710');
-    background.setAttribute('rx', '8');
-    svg.append(background);
-    addClosureMarker(svg);
-
-    const highlights = [];
-    const labels = [];
-    roads.forEach((road) => {
-      const from = places[road.from];
-      const to = places[road.to];
-      const bothClosed = closedRoads.has(road.key);
-      const forwardClosed = bothClosed || closedRoads.has(`${road.from}>${road.to}`);
-      const reverseClosed = bothClosed || closedRoads.has(`${road.to}>${road.from}`);
-
-      const isInRoute = routePlaces.some((place, index) => {
-        if (index === routePlaces.length - 1) return false;
-        const next = routePlaces[index + 1];
-        return (place === road.from && next === road.to) || (place === road.to && next === road.from);
-      });
-      const classNames = ['edge', road.isMainRoad ? 'main-road' : 'small-road'];
-      if (road.key === selectedRoadKey) classNames.push('selected-road');
-      const line = makeLine(from, to, classNames.join(' '));
-      line.addEventListener('click', () => onRoadClick(road.key));
-      const title = makeSvgElement('title');
-      const grade = slopeOverrides.get(road.key) ?? road.grade ?? 0;
-      const percent = Number((grade * 100).toFixed(2));
-      const type = road.isMainRoad ? '大路' : '小路';
-      title.textContent = `${from.name} → ${to.name} · ${type} · ${road.distance} 米 · 坡度 ${percent}%`;
-      line.append(title);
-      svg.append(line);
-
-      if (isInRoute) highlights.push(makeLine(from, to, 'route-indicator'));
-      if (forwardClosed && reverseClosed) {
-        highlights.push(makeLine(from, to, 'closure-indicator'));
-      } else if (forwardClosed || reverseClosed) {
-        highlights.push(forwardClosed ? partialClosure(from, to) : partialClosure(to, from));
+  // Draw the direction arrow inside a long straight section, clear of the building at the end.
+  function closureArrow(points, reverse) {
+    let longest = 0;
+    let start, end;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length > longest) {
+        longest = length;
+        start = a;
+        end = b;
       }
-
-      const distance = makeSvgElement('text');
-      distance.setAttribute('x', (from.x + to.x) / 2);
-      distance.setAttribute('y', (from.y + to.y) / 2 - 4);
-      distance.setAttribute('class', 'edge-label');
-      distance.textContent = `${road.distance}m`;
-      labels.push(distance);
-    });
-    highlights.forEach((line) => svg.append(line));
-    labels.forEach((label) => svg.append(label));
-
-    places.forEach((place, index) => {
-      const node = makeSvgElement('g');
-      const classNames = ['node'];
-      if (index === start) classNames.push('start');
-      if (index === end) classNames.push('end');
-      if (routePlaces.includes(index)) classNames.push('on-route');
-      if (waypoints.includes(index)) classNames.push('via');
-      node.setAttribute('class', classNames.join(' '));
-      node.setAttribute('transform', `translate(${place.x},${place.y})`);
-      node.setAttribute('role', 'button');
-      node.setAttribute('aria-label', place.name);
-      node.setAttribute('tabindex', '0');
-      node.setAttribute('data-place-index', index);
-      node.addEventListener('click', () => onPlaceClick(index));
-      node.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onPlaceClick(index);
-        svg.querySelector(`[data-place-index="${index}"]`)?.focus();
-      });
-      node.innerHTML = `<title>${place.name}</title><circle r="18"></circle><text y="4">${String(index + 1).padStart(2, '0')}</text><text class="node-name" y="32">${place.shortName}</text>`;
-      svg.append(node);
-    });
+    }
+    if (reverse) [start, end] = [end, start];
+    const between = (fraction) => start.map((value, axis) => value + fraction * (end[axis] - value));
+    return pathData([between(0.40), between(0.64)]);
   }
 
-  window.CampusNavMap = { drawMap };
+  function createMap({ svg, places, roads, onPlaceClick, onRoadClick }) {
+    const byId = (id) => document.getElementById(id);
+    const roadLayer = byId('map-roads');
+    const placeLayer = byId('map-places');
+    const selectionLayer = byId('map-selection');
+    const routeLayer = byId('map-route');
+    const closureLayer = byId('map-closures');
+    const sharedRoads = byId('sharedRoads');
+    const roadChoice = byId('sharedRoadChoice');
+    const roadViews = new Map();
+    let selectedKey;
+
+    window.CampusNavViewport.attach(svg);
+
+    function activateRoad(road, event) {
+      const keys = event.type === 'click' && event.detail > 0
+        ? [...new Set(document.elementsFromPoint(event.clientX, event.clientY)
+          .map((hit) => hit.closest('[data-road-key]')?.dataset.roadKey).filter((key) => roadViews.has(key)))]
+        : [road.key];
+      roadChoice.replaceChildren();
+      sharedRoads.hidden = keys.length < 2;
+      if (!sharedRoads.hidden) {
+        for (const key of keys) roadChoice.add(new Option(roadViews.get(key).name, key));
+      }
+      onRoadClick(keys.includes(selectedKey) ? selectedKey : road.key);
+    }
+
+    for (const road of roads) {
+      const name = `${places[road.from].name} ↔ ${places[road.to].name}`;
+      const group = mapButton({ class: 'road', 'data-road-key': road.key }, name,
+        (event) => activateRoad(road, event));
+      const d = pathData(roadShapes[road.key]);
+      const title = svgElement('title');
+      const lineClass = road.isMainRoad ? 'main-road' : 'small-road';
+      group.append(title, svgElement('path', { d, class: 'road-target' }),
+        svgElement('path', { d, class: 'road-line ' + lineClass }));
+      roadLayer.append(group);
+      roadViews.set(road.key, { d, group, name, title });
+    }
+
+    const placeButtons = places.map((place, index) => {
+      const number = String(index + 1).padStart(2, '0');
+      const group = mapButton({ class: 'place', 'data-place-index': index }, place.name, () => {
+        sharedRoads.hidden = true;
+        onPlaceClick(index);
+      });
+      const title = svgElement('title');
+      title.textContent = `${number} · ${place.name}`;
+      const [x, y] = placeAnchors[index];
+      const marker = svgElement('circle', { cx: x, cy: y, r: 10, class: 'place-number-bg' });
+      const label = svgElement('text', { x, y, class: 'map-number' });
+      label.textContent = number;
+      group.append(title, svgElement('path', { d: placeShapes[index], class: 'place-shape' }), marker, label);
+      placeLayer.append(group);
+      return group;
+    });
+
+    roadChoice.addEventListener('change', () => onRoadClick(roadChoice.value));
+    svg.addEventListener('click', (event) => {
+      if (!event.target.closest('.road, .place')) sharedRoads.hidden = true;
+    });
+    sharedRoads.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        sharedRoads.hidden = true;
+        roadViews.get(selectedKey).group.focus();
+      }
+    });
+
+    function update({ start, end, waypoints, routePlaces, closedRoads, slopeOverrides, selectedRoadKey }) {
+      selectedKey = selectedRoadKey;
+      if (!sharedRoads.hidden) {
+        roadChoice.value = selectedKey;
+        if (roadChoice.selectedIndex < 0) sharedRoads.hidden = true;
+      }
+      byId('mapStart').textContent = places[start].name;
+      byId('mapEnd').textContent = places[end].name;
+      placeButtons.forEach((group, index) => {
+        group.classList.toggle('start', index === start);
+        group.classList.toggle('end', index === end);
+        group.classList.toggle('via', waypoints.includes(index));
+        group.classList.toggle('on-route', routePlaces.includes(index));
+        group.setAttribute('aria-pressed', index === start || index === end || waypoints.includes(index));
+      });
+
+      selectionLayer.replaceChildren();
+      routeLayer.replaceChildren();
+      closureLayer.replaceChildren();
+      const routeKeys = new Set();
+      for (let i = 1; i < routePlaces.length; i++) {
+        const a = routePlaces[i - 1], b = routePlaces[i];
+        routeKeys.add(a < b ? `${a}-${b}` : `${b}-${a}`);
+      }
+      for (const road of roads) {
+        const { d, group, name, title } = roadViews.get(road.key);
+        const grade = slopeOverrides.get(road.key) ?? road.grade;
+        title.textContent = `${name} · ${road.isMainRoad ? '大路' : '小路'} · ${road.distance} 米 · 坡度 ${Number((100 * grade).toFixed(2))}%`;
+        const selected = selectedKey === road.key;
+        group.setAttribute('aria-pressed', selected);
+        const attrs = { d, 'data-road-key': road.key };
+        if (selected) selectionLayer.append(svgElement('path', { ...attrs, class: 'selected-indicator' }));
+        if (routeKeys.has(road.key)) routeLayer.append(svgElement('path', { ...attrs, class: 'route-indicator' }));
+
+        const both = closedRoads.has(road.key);
+        const forward = both || closedRoads.has(`${road.from}>${road.to}`);
+        const reverse = both || closedRoads.has(`${road.to}>${road.from}`);
+        if (!forward && !reverse) continue;
+        closureLayer.append(svgElement('path', { ...attrs, class: 'closure-indicator' }));
+        if (forward && reverse) continue;
+        // The library → teaching building trace runs opposite to road 4-5's stored 5 → 4 direction.
+        const arrow = closureArrow(roadShapes[road.key], reverse !== (road.key === '4-5'));
+        closureLayer.append(svgElement('path', {
+          d: arrow, 'data-road-key': road.key, class: 'closure-direction', 'marker-end': 'url(#road-closure-arrow)'
+        }));
+      }
+    }
+    return { update };
+  }
+
+  window.CampusNavMap = { createMap };
 })();

@@ -19,7 +19,6 @@ main { max-width: 1450px; margin: auto; padding: 18px 22px 34px; }
 .card h2 { font-size: 16px; margin: 0 0 12px; }
 .map-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .tag { color: var(--muted); font-size: 12px; }
-    #map{display:block;width:100%;background:#f8fbfb;border:1px solid #e5ecee;border-radius:9px}.map-ground{fill:#eaf1e8}.edge{stroke:#aebfc0;stroke-width:3;stroke-linecap:round}.edge.path{stroke:var(--blue);stroke-width:5}.edge.closed{stroke:var(--red);stroke-dasharray:7 6;stroke-width:4}.edge-label{fill:#526d73;font-size:11px}.node{cursor:pointer}.node circle{fill:#fff;stroke:#809aa4;stroke-width:2}.node text{font-size:10px;fill:#294352;text-anchor:middle;pointer-events:none}.node .node-name{font-size:11px;font-weight:600}.node.start circle{fill:#dbf2e8;stroke:var(--green);stroke-width:3}.node.end circle{fill:#ffefd5;stroke:var(--orange);stroke-width:3}.node.on-route circle{fill:#d9edf4;stroke:var(--blue);stroke-width:3}.node.via circle{stroke:#8a70b3;stroke-width:3}
     .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls select,.controls input,.controls button{font:inherit;border:1px solid var(--line);border-radius:7px;background:white;padding:8px 10px;color:var(--ink)}.controls select,.controls input{min-height:37px}.controls button{cursor:pointer}.controls button.primary{background:var(--blue);border-color:var(--blue);color:white}.controls button.pick-active{background:var(--blue2);border-color:#9bcbd4;color:#155c75}.controls button:hover{filter:brightness(.97)}.controls button:disabled{opacity:.45;cursor:default}
 .field { display: grid; gap: 5px; min-width: 0; }
 .field label, .label { font-size: 12px; color: var(--muted); }
@@ -76,20 +75,98 @@ main { max-width: 1450px; margin: auto; padding: 18px 22px 34px; }
   font: inherit;
 }
 
-.edge { cursor: pointer; }
-.edge.main-road { stroke: #6f8a8e; stroke-width: 4; }
-.edge.small-road { stroke-dasharray: 5 4; }
-.edge.selected-road { stroke: var(--orange); }
-.route-indicator,
-.closure-indicator {
+.map-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #e6ecdf;
+}
+#map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 995 / 783;
+  touch-action: pan-y;
+  user-select: none;
+}
+#map.can-pan { cursor: grab; touch-action: none; }
+#map.is-dragging, #map.is-dragging * { cursor: grabbing; }
+.map-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  background: #fff;
+  border: 1px solid #cdd8cf;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #1c392b33;
+}
+.map-controls button {
+  min-width: 34px;
+  height: 32px;
+  border: 0;
+  background: white;
+  color: var(--ink);
+  border-radius: 5px;
+  font: 600 17px/1 "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+}
+.map-controls #fit-map { font-size: 12px; }
+.map-controls button:enabled:hover { background: var(--blue2); }
+.map-controls button:disabled { color: #929c9f; cursor: default; }
+.shared-roads { margin-top: 8px; }
+.shared-roads[hidden] { display: none; }
+.map-endpoints { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; }
+.map-endpoints span { display: inline-flex; align-items: center; gap: 5px; }
+.map-endpoints span::before { content: ''; width: 9px; height: 9px; border-radius: 50%; }
+.start-key::before { background: #147047; }
+.end-key::before { background: #ad4a12; }
+
+#map .place, #map .road { cursor: pointer; outline: none; }
+#map .road path, #map-selection path, #map-route path, #map-closures path {
+  fill: none;
+  stroke-linejoin: round;
   stroke-linecap: round;
+}
+.road-target { stroke: transparent; stroke-width: 11; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+.road-line, #map-selection, #map-route, #map-closures { pointer-events: none; }
+.road-line.main-road { stroke: #385962; stroke-opacity: .60; stroke-width: 2; }
+.road-line.small-road { stroke: #496268; stroke-opacity: .75; stroke-width: 1.8; stroke-dasharray: 4 4; }
+.road:is(:hover, :focus-visible) .road-line { stroke: #1956ce; stroke-width: 5; stroke-opacity: 1; }
+.selected-indicator { stroke: #f2ad32; stroke-width: 7.5; }
+.route-indicator { stroke: #0b61b3; stroke-width: 5.5; }
+.closure-indicator { stroke: #b42e30; stroke-width: 3.5; stroke-dasharray: 7 5; }
+.closure-direction { stroke: #b42e30; stroke-width: 3; }
+
+.place-shape { fill: transparent; fill-rule: evenodd; stroke: transparent; stroke-width: 1.8; pointer-events: visiblePainted; }
+.place-number-bg { fill: #fff; fill-opacity: .94; stroke: #3c5765; stroke-width: 1.5; }
+.map-number {
+  fill: #22414f;
+  font: bold 11px Arial, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
   pointer-events: none;
 }
-.route-indicator { stroke: var(--blue); stroke-width: 6; }
-.closure-indicator { stroke: var(--red); stroke-width: 4; stroke-dasharray: 7 6; }
-.closure-arrow { fill: var(--red); }
-.edge-label { pointer-events: none; }
-.node:focus-visible > circle { stroke: var(--ink); stroke-width: 4; }
+.place:is(.on-route, .via, .start, .end) .place-shape,
+.place:is(:hover, :focus-visible) .place-shape {
+  fill: var(--place-color, #245cd1);
+  fill-opacity: .33;
+  stroke: var(--place-color, #245cd1);
+}
+.place.on-route { --place-color: #0b61b3; }
+.place.via { --place-color: #74449a; }
+.place.start { --place-color: #147047; }
+.place.end { --place-color: #ad4a12; }
+.place:is(.on-route, .via, .start, .end) .place-number-bg {
+  fill: var(--place-color);
+  fill-opacity: 1;
+  stroke: white;
+  stroke-width: 2;
+}
+.place:is(.on-route, .via, .start, .end) .map-number { fill: white; }
+.place:focus-visible .place-number-bg { stroke: #142e42; stroke-width: 3; }
 
 .map-legend {
   display: flex;
@@ -100,10 +177,10 @@ main { max-width: 1450px; margin: auto; padding: 18px 22px 34px; }
   font-size: 12px;
 }
 .map-legend span { display: inline-flex; gap: 5px; align-items: center; }
-.sample { display: block; width: 18px; border-top: 3px solid #6f8a8e; }
-.sample.small-road { border-top-style: dashed; border-top-color: #aebfc0; }
-.sample.route-road { border-top-color: var(--blue); }
-.sample.closed-road { border-top-style: dashed; border-top-color: var(--red); }
+.sample { display: block; width: 18px; border-top: 3px solid #385962; }
+.sample.small-road { border-top-style: dashed; border-top-color: #496268; }
+.sample.route-road { border-top-color: #0b61b3; }
+.sample.closed-road { border-top-style: dashed; border-top-color: #b42e30; }
 
 .road-panel { grid-column: 1 / -1; }
 .road-details { margin: 7px 0 0; }

@@ -18,6 +18,10 @@
   };
 
   const element = (id) => document.getElementById(id);
+  const campusMap = window.CampusNavMap.createMap({
+    svg: element('map'), places, roads,
+    onPlaceClick: selectPlaceFromMap, onRoadClick: selectRoad
+  });
 
   function updateMapStatus(message) {
     element('mapStatus').textContent = message;
@@ -41,20 +45,7 @@
   }
 
   function drawMap() {
-    window.CampusNavMap.drawMap({
-      svg: element('map'),
-      places,
-      roads,
-      start: state.start,
-      end: state.end,
-      waypoints: state.waypoints,
-      routePlaces: state.routePlaces,
-      closedRoads: state.closedRoads,
-      slopeOverrides: state.slopeOverrides,
-      selectedRoadKey: state.selectedRoadKey,
-      onPlaceClick: selectPlaceFromMap,
-      onRoadClick: selectRoad
-    });
+    campusMap.update(state);
   }
 
   function selectPlaceFromMap(index) {
@@ -262,6 +253,7 @@
     element('roadSelect').value = key;
     element('roadStatus').textContent = '';
     renderSelectedRoad(true);
+    updateMapStatus(`已选路段：${directionLabel(selectedRoad(), 'both')}。可在下方“道路设置”调整坡度或封路。`);
     drawMap();
   }
 

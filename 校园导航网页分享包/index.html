@@ -14,7 +14,37 @@
         <h2>校园地点与道路</h2>
         <span class="tag">示意图 · 道路分类和坡度为演示数据</span>
       </div>
-      <svg id="map" viewBox="0 0 1000 710" role="group" aria-label="河海大学校园道路示意图"></svg>
+      <div class="map-frame">
+        <svg id="map" viewBox="217 141 995 783" role="group" aria-label="河海大学常州校区地图，可点选地点和道路">
+          <defs>
+            <clipPath id="campus-crop"><path d="M217 141H1212L1207 851L217 924Z"></path></clipPath>
+            <marker id="road-closure-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+              <path d="M0 0L10 5L0 10Z" fill="#b42e30"></path>
+            </marker>
+          </defs>
+          <g clip-path="url(#campus-crop)">
+            <image href="assets/campus-plan.jpg" width="1474" height="959" aria-hidden="true"></image>
+            <g id="map-roads" aria-label="校园道路"></g>
+            <g id="map-selection" aria-hidden="true"></g>
+            <g id="map-route" aria-hidden="true"></g>
+            <g id="map-closures" aria-hidden="true"></g>
+            <g id="map-places" aria-label="校园地点"></g>
+          </g>
+        </svg>
+        <div class="map-controls" role="group" aria-label="地图缩放">
+          <button id="zoom-in" type="button" aria-label="放大地图" title="放大地图">+</button>
+          <button id="zoom-out" type="button" aria-label="缩小地图" title="缩小地图">−</button>
+          <button id="fit-map" type="button" aria-label="查看全图" title="查看全图">全图</button>
+        </div>
+      </div>
+      <div id="sharedRoads" class="field shared-roads" hidden>
+        <label for="sharedRoadChoice">此处有多条路段经过，选择要查看的路段</label>
+        <select id="sharedRoadChoice"></select>
+      </div>
+      <div class="map-endpoints" aria-label="当前起点与终点">
+        <span class="start-key">起点 <strong id="mapStart"></strong></span>
+        <span class="end-key">终点 <strong id="mapEnd"></strong></span>
+      </div>
       <div class="map-legend" aria-label="地图图例">
         <span><i class="sample main-road"></i>大路</span>
         <span><i class="sample small-road"></i>小路</span>
@@ -100,6 +130,8 @@
   </main>
   <script defer src="js/data.js"></script>
   <script defer src="js/routing.js"></script>
+  <script defer src="js/map-geometry.js"></script>
+  <script defer src="js/map-viewport.js"></script>
   <script defer src="js/map.js"></script>
   <script defer src="js/app.js"></script>
 </body>
