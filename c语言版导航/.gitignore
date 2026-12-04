@@ -1,0 +1,4 @@
+# 随包的 Python 运行时（约 122 MB）和缓存不纳入仓库；网页依赖按 README 安装 nicegui
+runtime/
+__pycache__/
+*.pyc

@@ -34,3 +34,10 @@
 - **代码拆分**：地图几何数据移至 `js/map-geometry.js`，缩放拖动交互移至 `js/map-viewport.js`，绘制与点选仍在 `js/map.js`。
 - **路段修正**：行政楼到展览馆、音乐厅与剧场（7-24）的道路折线终点改为与 4-24 相同的入口坐标，路线不再画到建筑外侧。
 - **验证**：网页自动测试增至 16 项，新增「每个地点和道路都有独立地图目标」「封路箭头按道路方向指向」「行政楼到展览馆路段沿标注入口」用例，全部通过。
+
+## 2026-12-04 新增：c语言版导航
+
+- **另一种演示方式**：`c语言版导航/` 用 NiceGUI 做网页界面、C++17 动态库做路线引擎，同样是 25 个地点、50 条道路，支持步行/骑行、三种路线偏好、最多五个途经点，以及坡度与临时封路设置。
+- **结构**：`app.py` 负责页面与路段明细，`campus_map.py` 绘制可点选的校园地图，`navigation.py` 通过 ctypes 调用 `native/navigation.dll`；算法在 `cpp/navigation.cpp`，可用 `build_native.py` 重新编译。
+- **运行**：仓库不包含随包的 121.7 MB `runtime/`。先执行 `python -m pip install -r requirements.txt` 安装 nicegui 3.10.0，再运行 `python app.py`；详细步骤见 `c语言版导航/README.md`。
+- **验证**：5 项 ctypes 接口测试全部通过。
